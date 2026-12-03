@@ -12,15 +12,15 @@ public final class Triangle {
         SCALENE
     }
 
-    private final BigDecimal sideA;
-    private final BigDecimal sideB;
-    private final BigDecimal sideC;
+    private final SideLength sideA;
+    private final SideLength sideB;
+    private final SideLength sideC;
     private final Type type;
 
     public Triangle(BigDecimal sideA, BigDecimal sideB, BigDecimal sideC) {
-        this.sideA = requireGreaterThanZero(sideA, "a");
-        this.sideB = requireGreaterThanZero(sideB, "b");
-        this.sideC = requireGreaterThanZero(sideC, "c");
+        this.sideA = toSideLength(sideA, "a");
+        this.sideB = toSideLength(sideB, "b");
+        this.sideC = toSideLength(sideC, "c");
         requireLongestSideShorterThanSumOfOtherTwo(this.sideA, this.sideB, this.sideC);
         this.type = classifyBySideEquality(this.sideA, this.sideB, this.sideC);
     }
@@ -30,7 +30,7 @@ public final class Triangle {
     }
 
     public List<BigDecimal> getSides() {
-        return List.of(sideA, sideB, sideC);
+        return List.of(sideA.getValue(), sideB.getValue(), sideC.getValue());
     }
 
     @Override
@@ -38,29 +38,31 @@ public final class Triangle {
         return "Triangle[sides=" + sideA + ", " + sideB + ", " + sideC + ", type=" + type + "]";
     }
 
-    private static BigDecimal requireGreaterThanZero(BigDecimal side, String sideName) {
-        Objects.requireNonNull(side, () -> "Side " + sideName + " must not be null");
-        if (side.signum() <= 0) {
-            throw new IllegalArgumentException(
-                    "Side " + sideName + " must be greater than zero, but was " + side.toPlainString());
+    private static SideLength toSideLength(BigDecimal value, String sideName) {
+        Objects.requireNonNull(value, () -> "Side " + sideName + " must not be null");
+        try {
+            return new SideLength(value);
+        } catch (InvalidSideLengthException invalidSideLength) {
+            throw new InvalidTriangleException("Side " + sideName + " " + invalidSideLength.getProblem(), invalidSideLength);
         }
-        return side;
     }
 
-    private static void requireLongestSideShorterThanSumOfOtherTwo(BigDecimal sideA, BigDecimal sideB, BigDecimal sideC) {
-        BigDecimal longestSide = sideA.max(sideB).max(sideC);
-        BigDecimal sumOfOtherTwoSides = sideA.add(sideB).add(sideC).subtract(longestSide);
+    private static void requireLongestSideShorterThanSumOfOtherTwo(SideLength sideA, SideLength sideB, SideLength sideC) {
+        BigDecimal lengthA = sideA.getValue();
+        BigDecimal lengthB = sideB.getValue();
+        BigDecimal lengthC = sideC.getValue();
+        BigDecimal longestSide = lengthA.max(lengthB).max(lengthC);
+        BigDecimal sumOfOtherTwoSides = lengthA.add(lengthB).add(lengthC).subtract(longestSide);
         if (sumOfOtherTwoSides.compareTo(longestSide) <= 0) {
-            throw new IllegalArgumentException(
-                    "Sides " + sideA.toPlainString() + ", " + sideB.toPlainString() + ", " + sideC.toPlainString()
-                            + " do not form a triangle: the sum of any two sides must be greater than the third");
+            throw new InvalidTriangleException("Sides " + sideA + ", " + sideB + ", " + sideC
+                    + " do not form a triangle: the sum of any two sides must be greater than the third");
         }
     }
 
-    private static Type classifyBySideEquality(BigDecimal sideA, BigDecimal sideB, BigDecimal sideC) {
-        boolean aEqualsB = haveSameLength(sideA, sideB);
-        boolean bEqualsC = haveSameLength(sideB, sideC);
-        boolean aEqualsC = haveSameLength(sideA, sideC);
+    private static Type classifyBySideEquality(SideLength sideA, SideLength sideB, SideLength sideC) {
+        boolean aEqualsB = sideA.equals(sideB);
+        boolean bEqualsC = sideB.equals(sideC);
+        boolean aEqualsC = sideA.equals(sideC);
 
         if (aEqualsB && bEqualsC) {
             return Type.EQUILATERAL;
@@ -69,9 +71,5 @@ public final class Triangle {
             return Type.ISOSCELES;
         }
         return Type.SCALENE;
-    }
-
-    private static boolean haveSameLength(BigDecimal firstSide, BigDecimal secondSide) {
-        return firstSide.compareTo(secondSide) == 0;
     }
 }
