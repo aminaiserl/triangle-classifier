@@ -45,30 +45,41 @@ class TriangleCliTest {
 
     @ParameterizedTest(name = "[{index}] {0} {1} {2}")
     @CsvSource({
-            "3, 4, abc, 'abc' is not a valid number",
             "0, 4, 5, Side a must be greater than zero, but was 0",
             "3, -4, 5, Side b must be greater than zero, but was -4",
+            "1, 1, 1e50000000, Side c is outside the supported range",
             "1, 2, 3, do not form a triangle",
     })
-    void reportsInvalidSideLengthOnErrorOutput_andExitsWithNonZero(
+    void reportsInvalidTriangle_andExitsWithInvalidTriangleCode(
             String sideA, String sideB, String sideC, String expectedErrorMessage) {
-        assertRejectedWithMessage(new String[]{sideA, sideB, sideC}, expectedErrorMessage);
+        assertRejected(new String[]{sideA, sideB, sideC}, expectedErrorMessage, TriangleCli.EXIT_INVALID_TRIANGLE);
     }
 
     @Test
-    void reportsMissingArguments() {
-        assertRejectedWithMessage(new String[]{}, "Expected exactly 3 side lengths, but got 0");
+    void reportsNonNumericArgument_andExitsWithInvalidArgumentsCode() {
+        assertRejected(new String[]{"3", "4", "abc"}, "'abc' is not a valid number", TriangleCli.EXIT_INVALID_ARGUMENTS);
     }
 
     @Test
-    void reportsTooManyArguments() {
-        assertRejectedWithMessage(new String[]{"1", "2", "3", "4"}, "Expected exactly 3 side lengths, but got 4");
+    void reportsBlankArgument_andExitsWithInvalidArgumentsCode() {
+        assertRejected(new String[]{"3", " ", "5"}, "Side length must not be blank", TriangleCli.EXIT_INVALID_ARGUMENTS);
     }
 
-    private void assertRejectedWithMessage(String[] arguments, String expectedErrorMessage) {
+    @Test
+    void reportsMissingArguments_andExitsWithInvalidArgumentsCode() {
+        assertRejected(new String[]{}, "Expected exactly 3 side lengths, but got 0", TriangleCli.EXIT_INVALID_ARGUMENTS);
+    }
+
+    @Test
+    void reportsTooManyArguments_andExitsWithInvalidArgumentsCode() {
+        assertRejected(
+                new String[]{"1", "2", "3", "4"}, "Expected exactly 3 side lengths, but got 4", TriangleCli.EXIT_INVALID_ARGUMENTS);
+    }
+
+    private void assertRejected(String[] arguments, String expectedErrorMessage, int expectedExitCode) {
         int exitCode = cli.run(arguments);
 
-        assertEquals(TriangleCli.EXIT_INVALID_INPUT, exitCode);
+        assertEquals(expectedExitCode, exitCode);
         assertEquals("", standardOutput(), "nothing should be written to standard output on error");
         assertTrue(errorOutput().startsWith("Error: "), errorOutput());
         assertTrue(errorOutput().contains(expectedErrorMessage), errorOutput());

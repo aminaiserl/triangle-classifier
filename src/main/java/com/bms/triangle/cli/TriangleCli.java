@@ -1,6 +1,7 @@
 package com.bms.triangle.cli;
 
 import com.bms.triangle.application.ClassifyTriangle;
+import com.bms.triangle.domain.InvalidTriangleException;
 import com.bms.triangle.domain.Triangle;
 
 import java.io.PrintStream;
@@ -11,7 +12,8 @@ import java.util.Objects;
 public final class TriangleCli {
 
     public static final int EXIT_SUCCESS = 0;
-    public static final int EXIT_INVALID_INPUT = 1;
+    public static final int EXIT_INVALID_ARGUMENTS = 2;
+    public static final int EXIT_INVALID_TRIANGLE = 3;
 
     static final String USAGE = "Usage: triangle-classifier <side-a> <side-b> <side-c>";
 
@@ -29,11 +31,17 @@ public final class TriangleCli {
             Triangle.Type type = ClassifyTriangle.classify(sideLengths.get(0), sideLengths.get(1), sideLengths.get(2));
             standardOutput.println(outputLabelFor(type));
             return EXIT_SUCCESS;
-        } catch (IllegalArgumentException invalidInput) {
-            errorOutput.println("Error: " + invalidInput.getMessage());
-            errorOutput.println(USAGE);
-            return EXIT_INVALID_INPUT;
+        } catch (InvalidArgumentsException invalidArguments) {
+            return reportError(invalidArguments.getMessage(), EXIT_INVALID_ARGUMENTS);
+        } catch (InvalidTriangleException invalidTriangle) {
+            return reportError(invalidTriangle.getMessage(), EXIT_INVALID_TRIANGLE);
         }
+    }
+
+    private int reportError(String message, int exitCode) {
+        errorOutput.println("Error: " + message);
+        errorOutput.println(USAGE);
+        return exitCode;
     }
 
     private static String outputLabelFor(Triangle.Type type) {

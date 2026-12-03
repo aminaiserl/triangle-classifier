@@ -10,6 +10,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -63,7 +64,7 @@ class TriangleTest {
 
         @Test
         void rejectsDegenerateTriangleThatBinaryFloatingPointWouldAccept() {
-            assertThrows(IllegalArgumentException.class, () -> triangleWithSides("0.1", "0.2", "0.3"));
+            assertThrows(InvalidTriangleException.class, () -> triangleWithSides("0.1", "0.2", "0.3"));
         }
 
         @Test
@@ -85,9 +86,27 @@ class TriangleTest {
                 "-0.0001, 1, 1", "-3, -4, -5",
         })
         void rejectsZeroOrNegativeSide(String sideA, String sideB, String sideC) {
-            IllegalArgumentException exception =
-                    assertThrows(IllegalArgumentException.class, () -> triangleWithSides(sideA, sideB, sideC));
+            InvalidTriangleException exception =
+                    assertThrows(InvalidTriangleException.class, () -> triangleWithSides(sideA, sideB, sideC));
             assertTrue(exception.getMessage().contains("must be greater than zero"), exception.getMessage());
+        }
+
+        @Test
+        void namesTheInvalidSide_andKeepsSideLengthErrorAsCause() {
+            InvalidTriangleException exception =
+                    assertThrows(InvalidTriangleException.class, () -> triangleWithSides("3", "-4", "5"));
+
+            assertEquals("Side b must be greater than zero, but was -4", exception.getMessage());
+            assertInstanceOf(InvalidSideLengthException.class, exception.getCause());
+        }
+
+        @Test
+        void rejectsSideOutsideSupportedRange() {
+            InvalidTriangleException exception =
+                    assertThrows(InvalidTriangleException.class, () -> triangleWithSides("1", "1", "1e50000000"));
+
+            assertTrue(exception.getMessage().startsWith("Side c is outside the supported range"), exception.getMessage());
+            assertInstanceOf(InvalidSideLengthException.class, exception.getCause());
         }
 
         @Test
@@ -104,15 +123,15 @@ class TriangleTest {
         @ParameterizedTest(name = "[{index}] {0}, {1}, {2}")
         @CsvSource({"1, 2, 10", "10, 1, 2", "2, 10, 1"})
         void rejectsSidesWhereOneIsLongerThanTheOtherTwoCombined(String sideA, String sideB, String sideC) {
-            IllegalArgumentException exception =
-                    assertThrows(IllegalArgumentException.class, () -> triangleWithSides(sideA, sideB, sideC));
+            InvalidTriangleException exception =
+                    assertThrows(InvalidTriangleException.class, () -> triangleWithSides(sideA, sideB, sideC));
             assertTrue(exception.getMessage().contains("do not form a triangle"), exception.getMessage());
         }
 
         @ParameterizedTest(name = "[{index}] {0}, {1}, {2}")
         @CsvSource({"1, 2, 3", "3, 1, 2", "2, 3, 1", "1, 1, 2", "1.5, 1.5, 3.00"})
         void rejectsDegenerateTriangle_whereTwoSidesSumExactlyToTheThird(String sideA, String sideB, String sideC) {
-            assertThrows(IllegalArgumentException.class, () -> triangleWithSides(sideA, sideB, sideC));
+            assertThrows(InvalidTriangleException.class, () -> triangleWithSides(sideA, sideB, sideC));
         }
 
         @ParameterizedTest(name = "[{index}] {0}, {1}, {2}")
@@ -124,7 +143,7 @@ class TriangleTest {
         @ParameterizedTest(name = "[{index}] {0}, {1}, {2}")
         @CsvSource({"1, 2, 3.0000000000000000000001", "3.0000000000000000000001, 1, 2"})
         void rejectsTriangleJustOutsideTheBoundary(String sideA, String sideB, String sideC) {
-            assertThrows(IllegalArgumentException.class, () -> triangleWithSides(sideA, sideB, sideC));
+            assertThrows(InvalidTriangleException.class, () -> triangleWithSides(sideA, sideB, sideC));
         }
     }
 }

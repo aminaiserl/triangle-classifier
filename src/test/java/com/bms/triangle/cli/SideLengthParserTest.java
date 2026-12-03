@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SideLengthParserTest {
 
     private static String errorMessageWhenParsing(String... arguments) {
-        return assertThrows(IllegalArgumentException.class, () -> SideLengthParser.parse(arguments)).getMessage();
+        return assertThrows(InvalidArgumentsException.class, () -> SideLengthParser.parse(arguments)).getMessage();
     }
 
     private static void assertNumericallyEqual(String expected, BigDecimal actual) {
@@ -64,15 +64,9 @@ class SideLengthParserTest {
         assertEquals("'" + malformedNumber + "' is not a valid number", errorMessageWhenParsing("3", "4", malformedNumber));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"1e1001", "1e-1001", "1e50000000"})
-    void rejectsNumbersTooLargeOrTooPreciseForFastExactArithmetic(String extremeNumber) {
-        assertTrue(errorMessageWhenParsing("1", "1", extremeNumber).contains("outside the supported range"));
-    }
-
     @Test
-    void acceptsNumbersAtTheEdgeOfSupportedRange() {
-        assertDoesNotThrow(() -> SideLengthParser.parse(new String[]{"1e1000", "1e-1000", "1"}));
+    void leavesRangeValidationToSideLength_soExtremeNumbersAreParsed() {
+        assertDoesNotThrow(() -> SideLengthParser.parse(new String[]{"1e1001", "1e-1001", "1e50000000"}));
     }
 
     @Test
