@@ -103,6 +103,24 @@ mvn test
 | `SideLengthParserTest` | valid number formats, whitespace, blank and malformed input, and missing or extra arguments; zero, negative and out-of-range values pass through to the domain |
 | `TriangleCliTest`      | exact stdout text for each type, error text on stderr with nothing on stdout, and the exit code for each kind of failure |
 
+## Linting
+
+The code is checked with [Checkstyle](https://checkstyle.org/) using the rules in
+`config/checkstyle/checkstyle.xml`. The check is part of the Maven build (`validate` phase), so
+`mvn verify` and CI fail on any violation. To run only the linter:
+
+```bash
+mvn checkstyle:check
+```
+
+A pre-commit hook in `.githooks/` runs the same check before each commit that touches Java code or
+the lint configuration. Git does not enable hooks from a repository automatically, so turn it on once
+per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
 ## Architecture
 
 ```text
