@@ -13,18 +13,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TriangleCliTest {
 
-    private final ByteArrayOutputStream out = new ByteArrayOutputStream();
-    private final ByteArrayOutputStream err = new ByteArrayOutputStream();
+    private final ByteArrayOutputStream capturedStandardOutput = new ByteArrayOutputStream();
+    private final ByteArrayOutputStream capturedErrorOutput = new ByteArrayOutputStream();
     private final TriangleCli cli = new TriangleCli(
-            new PrintStream(out, true, StandardCharsets.UTF_8),
-            new PrintStream(err, true, StandardCharsets.UTF_8));
+            new PrintStream(capturedStandardOutput, true, StandardCharsets.UTF_8),
+            new PrintStream(capturedErrorOutput, true, StandardCharsets.UTF_8));
 
-    private String stdout() {
-        return out.toString(StandardCharsets.UTF_8);
+    private String standardOutput() {
+        return capturedStandardOutput.toString(StandardCharsets.UTF_8);
     }
 
-    private String stderr() {
-        return err.toString(StandardCharsets.UTF_8);
+    private String errorOutput() {
+        return capturedErrorOutput.toString(StandardCharsets.UTF_8);
     }
 
     @ParameterizedTest(name = "[{index}] {0} {1} {2} -> {3}")
@@ -34,12 +34,13 @@ class TriangleCliTest {
             "5, 5, 8, Isosceles",
             "3, 4, 5, Scalene",
     })
-    void printsExactClassificationToStdout_andExitsWithZero(String a, String b, String c, String expected) {
-        int exitCode = cli.run(new String[]{a, b, c});
+    void printsExactClassificationToStandardOutput_andExitsWithZero(
+            String sideA, String sideB, String sideC, String expectedClassification) {
+        int exitCode = cli.run(new String[]{sideA, sideB, sideC});
 
         assertEquals(TriangleCli.EXIT_SUCCESS, exitCode);
-        assertEquals(expected + System.lineSeparator(), stdout());
-        assertEquals("", stderr());
+        assertEquals(expectedClassification + System.lineSeparator(), standardOutput());
+        assertEquals("", errorOutput());
     }
 
     @ParameterizedTest(name = "[{index}] {0} {1} {2}")
@@ -49,25 +50,28 @@ class TriangleCliTest {
             "3, -4, 5, Side b must be greater than zero, but was -4",
             "1, 2, 3, do not form a triangle",
     })
-    void reportsInvalidInputOnStderr_andExitsWithNonZero(String a, String b, String c, String expectedMessage) {
-        assertInvalidInput(new String[]{a, b, c}, expectedMessage);
+    void reportsInvalidSideLengthOnErrorOutput_andExitsWithNonZero(
+            String sideA, String sideB, String sideC, String expectedErrorMessage) {
+        assertRejectedWithMessage(new String[]{sideA, sideB, sideC}, expectedErrorMessage);
     }
 
     @Test
-    void reportsWrongArgumentCount() {
-        assertInvalidInput(new String[]{}, "Expected exactly 3 side lengths, but got 0");
-        out.reset();
-        err.reset();
-        assertInvalidInput(new String[]{"1", "2", "3", "4"}, "Expected exactly 3 side lengths, but got 4");
+    void reportsMissingArguments() {
+        assertRejectedWithMessage(new String[]{}, "Expected exactly 3 side lengths, but got 0");
     }
 
-    private void assertInvalidInput(String[] args, String expectedMessage) {
-        int exitCode = cli.run(args);
+    @Test
+    void reportsTooManyArguments() {
+        assertRejectedWithMessage(new String[]{"1", "2", "3", "4"}, "Expected exactly 3 side lengths, but got 4");
+    }
+
+    private void assertRejectedWithMessage(String[] arguments, String expectedErrorMessage) {
+        int exitCode = cli.run(arguments);
 
         assertEquals(TriangleCli.EXIT_INVALID_INPUT, exitCode);
-        assertEquals("", stdout(), "nothing should be written to stdout on error");
-        assertTrue(stderr().startsWith("Error: "), stderr());
-        assertTrue(stderr().contains(expectedMessage), stderr());
-        assertTrue(stderr().contains(TriangleCli.USAGE), stderr());
+        assertEquals("", standardOutput(), "nothing should be written to standard output on error");
+        assertTrue(errorOutput().startsWith("Error: "), errorOutput());
+        assertTrue(errorOutput().contains(expectedErrorMessage), errorOutput());
+        assertTrue(errorOutput().contains(TriangleCli.USAGE), errorOutput());
     }
 }

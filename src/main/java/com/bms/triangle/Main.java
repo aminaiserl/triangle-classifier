@@ -2,7 +2,6 @@ package com.bms.triangle;
 
 import com.bms.triangle.cli.TriangleCli;
 
-/** Application entry point. */
 public final class Main {
 
     private Main() {

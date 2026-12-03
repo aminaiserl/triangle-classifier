@@ -8,12 +8,6 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Command-line front end: parses arguments, runs the use case and reports the result.
- *
- * <p>Output streams are injected so the CLI can be tested without touching {@code System.out}.
- * The process is never terminated here; {@link #run} returns an exit code instead.
- */
 public final class TriangleCli {
 
     public static final int EXIT_SUCCESS = 0;
@@ -21,29 +15,28 @@ public final class TriangleCli {
 
     static final String USAGE = "Usage: triangle-classifier <side-a> <side-b> <side-c>";
 
-    private final PrintStream out;
-    private final PrintStream err;
+    private final PrintStream standardOutput;
+    private final PrintStream errorOutput;
 
-    public TriangleCli(PrintStream out, PrintStream err) {
-        this.out = Objects.requireNonNull(out, "out must not be null");
-        this.err = Objects.requireNonNull(err, "err must not be null");
+    public TriangleCli(PrintStream standardOutput, PrintStream errorOutput) {
+        this.standardOutput = Objects.requireNonNull(standardOutput, "standardOutput must not be null");
+        this.errorOutput = Objects.requireNonNull(errorOutput, "errorOutput must not be null");
     }
 
-    /** Runs the classifier and returns the process exit code. */
-    public int run(String[] args) {
+    public int run(String[] arguments) {
         try {
-            List<BigDecimal> sides = InputParser.parse(args);
-            Triangle.Type type = ClassifyTriangle.classify(sides.get(0), sides.get(1), sides.get(2));
-            out.println(displayName(type));
+            List<BigDecimal> sideLengths = SideLengthParser.parse(arguments);
+            Triangle.Type type = ClassifyTriangle.classify(sideLengths.get(0), sideLengths.get(1), sideLengths.get(2));
+            standardOutput.println(outputLabelFor(type));
             return EXIT_SUCCESS;
-        } catch (IllegalArgumentException e) {
-            err.println("Error: " + e.getMessage());
-            err.println(USAGE);
+        } catch (IllegalArgumentException invalidInput) {
+            errorOutput.println("Error: " + invalidInput.getMessage());
+            errorOutput.println(USAGE);
             return EXIT_INVALID_INPUT;
         }
     }
 
-    static String displayName(Triangle.Type type) {
+    private static String outputLabelFor(Triangle.Type type) {
         return switch (type) {
             case EQUILATERAL -> "Equilateral";
             case ISOSCELES -> "Isosceles";

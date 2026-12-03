@@ -92,7 +92,7 @@ mvn test
 | Test class        | Covers                                                                                                                                                                                       |
 |-------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `TriangleTest`    | all three types, the unequal side of an isosceles triangle in each position, zero/negative/null sides, the triangle inequality in each permutation, degenerate and near-boundary cases, scale (`2.0` vs `2.00`), and exact decimal arithmetic (`0.1 + 0.2 = 0.3`) |
-| `InputParserTest` | valid number formats, whitespace, blank and malformed input, the exponent limit, and missing or extra arguments                                                                              |
+| `SideLengthParserTest` | valid number formats, whitespace, blank and malformed input, the exponent limit, and missing or extra arguments                                                                              |
 | `TriangleCliTest` | exact stdout text for each type, error text on stderr with nothing on stdout, and exit codes                                                                                                |
 
 ## Architecture
@@ -104,7 +104,7 @@ com.bms.triangle
 ├── application/ClassifyTriangle   use-case entry point called by the CLI
 └── cli/
     ├── TriangleCli           runs parse → classify → print, maps failures to stderr and an exit code
-    └── InputParser           turns String[] into BigDecimal values (syntax only)
+    └── SideLengthParser      turns String[] into BigDecimal values (syntax only)
 ```
 
 Dependencies point inwards: `cli` → `application` → `domain`. The domain knows nothing about the
