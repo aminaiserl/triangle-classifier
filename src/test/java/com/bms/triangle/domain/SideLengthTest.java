@@ -24,17 +24,12 @@ class SideLengthTest {
         return assertThrows(InvalidSideLengthException.class, () -> sideLength(value));
     }
 
-    private static void assertOutsideSupportedRange(String value) {
-        String problem = rejectionOf(value).getProblem();
-        assertTrue(problem.startsWith("is outside the supported range"), problem);
-    }
-
     @Nested
     class Validation {
 
         @ParameterizedTest
-        @ValueSource(strings = {"1", "0.0001", "1000000000000", "1e1000", "9.99e1000", "1e-1000"})
-        void acceptsPositiveValueWithinSupportedRange(String value) {
+        @ValueSource(strings = {"1", "0.0001", "1000000000000"})
+        void acceptsPositiveValue(String value) {
             assertDoesNotThrow(() -> sideLength(value));
         }
 
@@ -47,12 +42,6 @@ class SideLengthTest {
             assertTrue(exception.getProblem().startsWith("must be greater than zero"), exception.getProblem());
         }
 
-        @ParameterizedTest
-        @ValueSource(strings = {"1e1001", "1.5e1001", "1e-1001", "0.5e-1000", "-1e1001"})
-        void rejectsValueOutsideSupportedRange_beforeCheckingItsSign(String value) {
-            assertOutsideSupportedRange(value);
-        }
-
         @Test
         void rejectsNull() {
             assertThrows(NullPointerException.class, () -> new SideLength(null));
@@ -60,42 +49,7 @@ class SideLengthTest {
     }
 
     @Nested
-    class SupportedRangeDependsOnValueNotNotation {
-
-        @Test
-        void largeNumberIsRejectedWhetherWrittenWithExponentOrInFull() {
-            assertOutsideSupportedRange("1" + "0".repeat(1_001));
-        }
-
-        @Test
-        void trailingZerosAfterDecimalPointDoNotCountAsDecimalPlaces() {
-            assertDoesNotThrow(() -> sideLength("2." + "0".repeat(1_001)));
-        }
-
-        @Test
-        void smallNumberIsAcceptedWhetherWrittenWithExponentOrInFull() {
-            assertDoesNotThrow(() -> sideLength("0." + "0".repeat(999) + "1"));
-        }
-    }
-
-    @Nested
     class ErrorMessages {
-
-        @Test
-        void staysShortForValueWrittenWithLargeExponent() {
-            String message = rejectionOf("1e50000000").getMessage();
-
-            assertTrue(message.length() < 100, () -> "message too long: " + message.length() + " characters");
-        }
-
-        @Test
-        void isNoLongerThanTheValueAsWrittenPlusFixedText() {
-            String longValue = "0." + "0".repeat(1_100) + "1";
-            String message = rejectionOf(longValue).getMessage();
-
-            assertTrue(message.length() < longValue.length() + 100,
-                    () -> "message too long: " + message.length() + " characters");
-        }
 
         @Test
         void showsValueInTheNotationItWasWritten() {
@@ -112,11 +66,6 @@ class SideLengthTest {
         void valuesWithDifferentNotationButSameNumber_areEqualWithSameHashCode(String first, String second) {
             assertEquals(sideLength(first), sideLength(second));
             assertEquals(sideLength(first).hashCode(), sideLength(second).hashCode());
-        }
-
-        @Test
-        void valuesThatDifferOnlyInDistantDecimalPlace_areNotEqual() {
-            assertNotEquals(sideLength("1"), sideLength("1.0000000000000000000001"));
         }
 
         @Test

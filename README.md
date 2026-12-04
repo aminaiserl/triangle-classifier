@@ -72,7 +72,7 @@ Usage: triangle-classifier <side-a> <side-b> <side-c>
 | Valid triangle                                                     | classification | (empty)                 | `0`       |
 | Unexpected internal error (a bug)                                  | (empty)        | stack trace             | `1`       |
 | Wrong number of arguments, or an argument is blank or not a number | (empty)        | error message and usage | `2`       |
-| Zero, negative or out-of-range side, or not a valid triangle       | (empty)        | error message and usage | `3`       |
+| Zero or negative side, or not a valid triangle                     | (empty)        | error message and usage | `3`       |
 
 Exit code `1` is not set by the program: it is what the JVM returns when an exception is not caught.
 Keeping it free means a script can tell a bug apart from invalid input.
@@ -83,11 +83,8 @@ Keeping it free means a script can tell a bug apart from invalid input.
 - `NaN`, `Infinity` and hexadecimal values are rejected.
 - Degenerate triangles, where two sides add up exactly to the third (for example `1 2 3`), are
   rejected because their area is zero.
-- Each side must be smaller than 10^1001 and have at most 1000 decimal places. This stops input
-  like `1e50000000` from making exact decimal arithmetic take an extremely long time. The limit
-  depends only on the value, not on how it is written: `1e1001` and `1` followed by 1001 zeros are
-  both rejected, and `2.000…` with any number of trailing zeros is accepted. Real input is nowhere
-  near this limit.
+- Side lengths have no size or precision limit. Extreme input such as `1e50000000` may be slow or
+  fail with a JVM error (exit code `1`).
 - Side lengths are compared exactly, without rounding: `2 2 2.0000001` is `Isosceles`.
 
 ## Tests
@@ -98,9 +95,9 @@ mvn test
 
 | Test class             | Covers |
 |------------------------|--------|
-| `TriangleTest`         | all three types, the unequal side of an isosceles triangle in each position, zero/negative/null/out-of-range sides and which side is named in the error, the triangle inequality in each permutation, degenerate and near-boundary cases, scale (`2.0` vs `2.00`), and exact decimal arithmetic (`0.1 + 0.2 = 0.3`) |
-| `SideLengthTest`       | positive values; the supported range at its edges, checked before the sign and independent of notation; error message length; equality across notations (`2` vs `20E-1`, `200` vs `2E+2`) |
-| `SideLengthParserTest` | valid number formats, whitespace, blank and malformed input, and missing or extra arguments; zero, negative and out-of-range values pass through to the domain |
+| `TriangleTest`         | all three types, the unequal side of an isosceles triangle in each position, zero/negative/null sides and which side is named in the error, the triangle inequality in each permutation, degenerate and near-boundary cases, scale (`2.0` vs `2.00`), and exact decimal arithmetic (`0.1 + 0.2 = 0.3`) |
+| `SideLengthTest`       | positive values; zero, negative and null rejected; error message shows the value as written; equality across notations (`2` vs `20E-1`, `200` vs `2E+2`) |
+| `SideLengthParserTest` | valid number formats, whitespace, blank and malformed input, and missing or extra arguments; zero and negative values pass through to the domain |
 | `TriangleCliTest`      | exact stdout text for each type, error text on stderr with nothing on stdout, and the exit code for each kind of failure |
 
 ## Linting
@@ -128,7 +125,7 @@ com.bms.triangle
 ├── Main                             entry point: wires System.out/err and exits with the CLI's code
 ├── domain/
 │   ├── Triangle                     immutable domain model; owns the rules about three sides together
-│   ├── SideLength                   value object (package-private); a single positive length in the supported range
+│   ├── SideLength                   value object (package-private); a single positive length
 │   ├── InvalidTriangleException     the only error the domain reports to its callers
 │   └── InvalidSideLengthException   (package-private) raised by SideLength; Triangle wraps it and names the side
 ├── application/ClassifyTriangle     use-case entry point called by the CLI
@@ -146,13 +143,12 @@ command line.
 - **An always-valid domain object.** `Triangle` checks every invariant in its constructor:
   no null sides, every side a valid `SideLength`, and the strict triangle inequality. If a `Triangle`
   exists, it is valid. The type is worked out once during construction and stored in a `final` field.
-- **A `SideLength` value object.** Rules about a single length (greater than zero, within the
-  supported range) live in `SideLength`, separate from rules about three sides together. Because
+- **A `SideLength` value object.** Rules about a single length (greater than zero) live in
+  `SideLength`, separate from rules about three sides together. Because
   `Triangle` builds its own `SideLength`s, every caller goes through these checks, not only the CLI.
   `SideLength` and its exception are package-private: outside the domain, `Triangle` and
-  `InvalidTriangleException` are the whole API. The range check runs first and judges the value,
-  not its notation. Error messages show each value as written (`BigDecimal.toString`), so a
-  message is never much longer than the input: `1e50000000` stays `1E+50000000`.
+  `InvalidTriangleException` are the whole API. Error messages show each value as written
+  (`BigDecimal.toString`).
 - **`BigDecimal`, compared with `compareTo`.** Binary floating point gets `0.1 + 0.2 > 0.3` wrong
   and would accept a degenerate triangle. `BigDecimal` arithmetic is exact. `SideLength` implements
   `equals` and `hashCode` by numeric value, so `2.0` and `2.00` count as the same length, while the
@@ -162,7 +158,7 @@ command line.
   changes results: with two decimal places `2 2 2.004` becomes `Equilateral`, `1 2 2.996` becomes
   a degenerate triangle, and `0.001` rounds to zero; an epsilon makes "equal" non-transitive
   (`2.000 ≈ 2.004 ≈ 2.008`, but `2.000 ≉ 2.008`). If a precision is ever required, it belongs in
-  `SideLength`, applied once after the range check and before the positive check. Adapters that
+  `SideLength`, applied once before the positive check. Adapters that
   receive binary floating-point numbers should convert them with `BigDecimal.valueOf(double)`, not
   `new BigDecimal(double)`.
 - **One triangle-inequality check.** With positive sides, it is enough to check that the two shorter
@@ -173,7 +169,7 @@ command line.
   `Scalene` is a presentation concern. That mapping lives in the CLI, in a `switch` the compiler
   checks for completeness.
 - **Each rule is checked in one place.** The parser checks only syntax: argument count and number
-  format. It accepts `-1`, `0` and `1e50000000`, because rejecting them is the domain's job.
+  format. It accepts `-1` and `0`, because rejecting them is the domain's job.
 - **One exception type per kind of failure.** Command-line misuse raises `InvalidArgumentsException`
   (in `cli`, since it only exists for a command line). Broken domain rules raise
   `InvalidTriangleException`. `SideLength` raises its own `InvalidSideLengthException`, which
