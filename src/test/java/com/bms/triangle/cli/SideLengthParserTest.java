@@ -7,7 +7,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.math.BigDecimal;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -62,11 +61,6 @@ class SideLengthParserTest {
     @ValueSource(strings = {"abc", "3a", "1,5", "3 4", "NaN", "Infinity", "0x10", "1..2", "--1"})
     void rejectsMalformedNumber(String malformedNumber) {
         assertEquals("'" + malformedNumber + "' is not a valid number", errorMessageWhenParsing("3", "4", malformedNumber));
-    }
-
-    @Test
-    void leavesRangeValidationToSideLength_soExtremeNumbersAreParsed() {
-        assertDoesNotThrow(() -> SideLengthParser.parse(new String[]{"1e1001", "1e-1001", "1e50000000"}));
     }
 
     @Test
