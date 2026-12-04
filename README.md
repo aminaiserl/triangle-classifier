@@ -21,7 +21,37 @@ This compiles the code, runs the test suite and produces an executable jar at
 
 ## Run
 
-Using the jar:
+The application has two modes.
+
+### Interactive mode
+
+Start it without arguments. It keeps asking for three side lengths and prints the type of each
+triangle. Invalid input is reported and the prompt is shown again. Type `exit` or `quit`, or press
+Ctrl+D (Ctrl+Z then Enter on Windows), to stop.
+
+```bash
+java -jar target/triangle-classifier-1.0.0.jar
+```
+
+```text
+Enter 3 side lengths separated by spaces, e.g. 3 4 5 (or 'exit' to quit): 3 3 3
+Equilateral
+Enter 3 side lengths separated by spaces, e.g. 3 4 5 (or 'exit' to quit): 1 2 3
+Error: Sides 1, 2, 3 do not form a triangle: the sum of any two sides must be greater than the third
+Enter 3 side lengths separated by spaces, e.g. 3 4 5 (or 'exit' to quit): 3 4
+Error: Expected exactly 3 side lengths, but got 2
+Enter 3 side lengths separated by spaces, e.g. 3 4 5 (or 'exit' to quit): exit
+```
+
+Sides are separated by one or more spaces or tabs. Empty lines are ignored. Interactive mode always
+exits with code `0` when the user quits.
+
+Through Maven: `mvn -q compile exec:java`.
+
+### One-shot mode
+
+Pass the three sides as arguments to classify one triangle and exit. This mode suits scripts,
+because the exit code tells the outcome (see the table below).
 
 ```bash
 java -jar target/triangle-classifier-1.0.0.jar <side-a> <side-b> <side-c>
@@ -33,7 +63,7 @@ Or through Maven, without packaging first:
 mvn -q compile exec:java -Dexec.args="3 4 5"
 ```
 
-### Examples
+#### Examples
 
 ```text
 $ java -jar target/triangle-classifier-1.0.0.jar 3 3 3
@@ -50,22 +80,22 @@ Equilateral
 
 $ java -jar target/triangle-classifier-1.0.0.jar 1 2 3
 Error: Sides 1, 2, 3 do not form a triangle: the sum of any two sides must be greater than the third
-Usage: triangle-classifier <side-a> <side-b> <side-c>
+Usage: triangle-classifier [<side-a> <side-b> <side-c>]
 
 $ java -jar target/triangle-classifier-1.0.0.jar 0 4 5
 Error: Side a must be greater than zero, but was 0
-Usage: triangle-classifier <side-a> <side-b> <side-c>
+Usage: triangle-classifier [<side-a> <side-b> <side-c>]
 
 $ java -jar target/triangle-classifier-1.0.0.jar 3 4 abc
 Error: 'abc' is not a valid number
-Usage: triangle-classifier <side-a> <side-b> <side-c>
+Usage: triangle-classifier [<side-a> <side-b> <side-c>]
 
 $ java -jar target/triangle-classifier-1.0.0.jar 3 4
 Error: Expected exactly 3 side lengths, but got 2
-Usage: triangle-classifier <side-a> <side-b> <side-c>
+Usage: triangle-classifier [<side-a> <side-b> <side-c>]
 ```
 
-### Input and output
+#### Input and output (one-shot mode)
 
 | Situation                                                          | stdout         | stderr                  | Exit code |
 |--------------------------------------------------------------------|----------------|-------------------------|-----------|
@@ -77,7 +107,7 @@ Usage: triangle-classifier <side-a> <side-b> <side-c>
 Exit code `1` is not set by the program: it is what the JVM returns when an exception is not caught.
 Keeping it free means a script can tell a bug apart from invalid input.
 
-- Each side must be a separate argument in any format `java.math.BigDecimal` accepts:
+- Each side must be a separate argument (or a space-separated value in interactive mode) in any format `java.math.BigDecimal` accepts:
   `3`, `4.5`, `.5`, `+7`, `1e3`. Whitespace around a value is ignored.
 - The decimal separator is always `.`. Locale-specific forms such as `1,5` are rejected.
 - `NaN`, `Infinity` and hexadecimal values are rejected.
@@ -98,7 +128,7 @@ mvn test
 | `TriangleTest`         | all three types, the unequal side of an isosceles triangle in each position, zero/negative/null sides and which side is named in the error, the triangle inequality in each permutation, degenerate and near-boundary cases, scale (`2.0` vs `2.00`), and exact decimal arithmetic (`0.1 + 0.2 = 0.3`) |
 | `SideLengthTest`       | positive values; zero, negative and null rejected; error message shows the value as written; equality across notations (`2` vs `20E-1`, `200` vs `2E+2`) |
 | `SideLengthParserTest` | valid number formats, whitespace, blank and malformed input, and missing or extra arguments; zero and negative values pass through to the domain |
-| `TriangleCliTest`      | exact stdout text for each type, error text on stderr with nothing on stdout, and the exit code for each kind of failure |
+| `TriangleCliTest`      | one-shot mode: exact stdout text for each type, error text on stderr with nothing on stdout, and the exit code for each kind of failure; interactive mode: the prompt, one result per line, extra whitespace and empty lines, errors that do not stop the loop, `exit`/`quit` in any case, and end of input |
 
 ## Linting
 
@@ -122,7 +152,7 @@ git config core.hooksPath .githooks
 
 ```text
 com.bms.triangle
-├── Main                             entry point: wires System.out/err and exits with the CLI's code
+├── Main                             entry point: interactive mode without arguments, one-shot with them; exits with the CLI's code
 ├── domain/
 │   ├── Triangle                     immutable domain model; owns the rules about three sides together
 │   ├── SideLength                   value object (package-private); a single positive length
@@ -130,7 +160,7 @@ com.bms.triangle
 │   └── InvalidSideLengthException   (package-private) raised by SideLength; Triangle wraps it and names the side
 ├── application/ClassifyTriangle     use-case entry point called by the CLI
 └── cli/
-    ├── TriangleCli                  runs parse → classify → print, maps failures to stderr and an exit code
+    ├── TriangleCli                  runs parse → classify → print once (arguments) or in a prompt loop (stdin)
     ├── SideLengthParser             turns String[] into BigDecimal values (syntax only)
     └── InvalidArgumentsException    the command line was used wrongly
 ```
@@ -184,7 +214,12 @@ command line.
 - **A deliberately thin application layer.** `ClassifyTriangle` is a single static method that builds
   a `Triangle` and returns its type. It keeps the CLI from depending on how the domain is
   constructed. It contains no logic of its own, and it is not an interface with one implementation.
-- **A CLI you can test.** `TriangleCli` receives its output streams and returns an exit code instead
-  of calling `System.exit`. Only `Main` touches process-level state.
+- **A CLI you can test.** `TriangleCli` receives its input and output streams and returns an exit
+  code instead of calling `System.exit`. Only `Main` touches process-level state.
+- **Interactive by default, one-shot on request.** Without arguments the app runs a prompt loop,
+  which is friendlier for a person. With arguments it classifies once and exits with a meaningful
+  code, which keeps it usable from scripts. Both modes share the same parsing, domain rules and
+  messages; the interactive loop leaves out the usage line, because the prompt already shows the
+  expected format.
 - **No frameworks.** For a program this size, a CLI library, dependency injection or Lombok would cost
   more than it saves.
